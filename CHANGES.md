@@ -1,5 +1,27 @@
 # Changes
 
+## 2026-07-17 - P2 - Pin the 1 MiB response limit to its effective value
+
+### Summary
+
+Closed a verification gap: the contract checker pinned the response body policy
+with a substring match, which also accepts appended factors. Widening the
+constant to `1024 * 1024 * 16384` raised the effective cap to 16 GiB with
+`make verify` green and no gate file modified. The two fixtures that exercise
+the bound shrink `max_response_body_size` to 2, and the client assertions
+compare the attribute to itself, so no test observed the shipped value. The
+1 MiB policy itself was and remains correct; only its enforcement was blind to
+widening.
+
+### Files changed
+
+- `scripts/check_docs_plans.py` — anchored the policy definition to a whole
+  line and pinned the new fixtures and their assertion literals.
+- `tests/test_auth.py` — asserted the effective limit against a literal and
+  exercised the real default with an oversized body.
+- `docs/plans/2026-06-12-response-body-size-limit.md` — recorded weakening
+  evidence alongside the existing removal evidence.
+
 ## 2026-06-26 10:19 PDT - P1 - Do not replay streamed unauthorized responses
 
 ### Summary

@@ -67,6 +67,12 @@ plan evidence.
   above the configured limit with HTTP 599.
 - Hostile mutations removing the policy value, async transport cap, parser
   guard, or async client cleanup were rejected by tests and static contracts.
+- Hostile mutations *widening* the policy value by appending a factor
+  (`= 1024 * 1024 * 16`, `* 16384`, `<< 4`) are rejected by the anchored
+  whole-line contract and, independently, by fixtures that assert the effective
+  value against a literal and reject an oversized body at the real default. The
+  earlier substring contract accepted all three: a 16 GiB effective cap passed
+  `make verify` with no gate file modified.
 - `git diff --check` passed.
 
 ## Sources

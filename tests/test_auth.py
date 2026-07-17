@@ -172,6 +172,27 @@ class SplunkMixinTests(unittest.TestCase):
         self.assertEqual({"ok": True}, payload)
         self.assertIsNone(text)
 
+    def test_max_response_body_size_default_is_exactly_one_mebibyte(self):
+        # Asserts the EFFECTIVE value with a literal, independent of how the
+        # constant is spelled. Fixtures below deliberately shrink the limit to
+        # keep themselves fast, so they cannot observe the default moving; this
+        # test is the only thing that pins the shipped policy value itself.
+        self.assertEqual(1048576, SplunkMixin.max_response_body_size)
+
+    def test_parse_response_enforces_the_default_one_mebibyte_limit(self):
+        # Exercises the real class default (no monkeypatching) so an arithmetic
+        # widening of the constant fails here as well as at the value assertion.
+        handler = SplunkMixin()
+        limit = 1048576
+
+        at_limit = handler.parse_response(Response("text/plain", b"a" * limit))
+        self.assertEqual(b"a" * limit, at_limit[2])
+
+        self.assertEqual(
+            (None, None, None),
+            handler.parse_response(Response("text/plain", b"a" * (limit + 1))),
+        )
+
     def test_parse_response_accepts_body_at_limit(self):
         handler = SplunkMixin()
         handler.max_response_body_size = 2
