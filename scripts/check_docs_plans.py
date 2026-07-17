@@ -3,6 +3,7 @@ from __future__ import print_function
 
 import glob
 import os
+import re
 import sys
 
 
@@ -353,8 +354,12 @@ if "self.encode_args(kwargs)" not in auth_source:
     failures.append("splunktornado/auth.py must use shared encoding for query parameters")
 if "self.encode_args(post_args)" not in auth_source:
     failures.append("splunktornado/auth.py must use shared encoding for POST parameters")
-if "max_response_body_size = 1024 * 1024" not in auth_source:
-    failures.append("splunktornado/auth.py must retain the 1 MiB response body policy")
+if not re.search(r"^    max_response_body_size = 1024 \* 1024$", auth_source, re.M):
+    failures.append(
+        "splunktornado/auth.py must retain the 1 MiB response body policy as an exact"
+        " whole-line definition; a substring match also accepts appended factors such as"
+        " '= 1024 * 1024 * 16', which silently widens the documented cap"
+    )
 if auth_source.count("max_body_size=self.max_response_body_size") != 2:
     failures.append("splunktornado/auth.py must apply the response limit to sync and async clients")
 sync_request_source = auth_source.split("    def sync_request", 1)[1].split("    def async_request", 1)[0]
@@ -442,6 +447,8 @@ if 'return xml.findtext("sessionKey")' in auth_source:
 
 test_source = read(os.path.join(ROOT, "tests", "test_auth.py"))
 for test_name in (
+    "test_max_response_body_size_default_is_exactly_one_mebibyte",
+    "test_parse_response_enforces_the_default_one_mebibyte_limit",
     "test_parse_response_accepts_body_at_limit",
     "test_parse_response_rejects_oversized_supported_content_types",
     "test_parse_response_treats_missing_supported_bodies_as_empty",
@@ -478,6 +485,16 @@ for login_key_fixture in (
         failures.append("tests/test_auth.py must cover sync and async rejection for %s" % login_key_fixture)
 if "self.assertEqual([None] * 9, callback_calls)" not in test_source:
     failures.append("tests/test_auth.py must retain all async unsafe-login rejection outcomes")
+if "self.assertEqual(1048576, SplunkMixin.max_response_body_size)" not in test_source:
+    failures.append(
+        "tests/test_auth.py must assert the effective 1 MiB response limit against a"
+        " literal; reading the constant back instead would restate it rather than pin it"
+    )
+if "b\"a\" * (limit + 1)" not in test_source:
+    failures.append(
+        "tests/test_auth.py must exercise the default response limit with an oversized"
+        " body instead of shrinking max_response_body_size for the enforcement case"
+    )
 
 for docs_file in ("README.md", "VISION.md", "SECURITY.md", "CHANGES.md"):
     if "1 MiB" not in read(os.path.join(ROOT, docs_file)):
